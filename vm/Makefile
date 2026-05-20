@@ -1,5 +1,5 @@
 CC=gcc
-CFLAGS=-g -Wall -Wextra -std=c17 -pedantic
+CFLAGS=-g -Wall -Wextra -Wswitch-enum -std=c17 -pedantic
 LIBS=
 
 vm: main.c
