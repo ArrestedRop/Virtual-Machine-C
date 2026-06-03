@@ -1,0 +1,194 @@
+// ==========================================
+// 1. METAS
+// ==========================================
+METODO meta():
+    DEFINIR descripcion COMO Cadena
+    descripcion = "Implementar una maquina virtual basada en stack..."
+    // (Texto descriptivo del propósito del programa)
+TERMINAR METODO
+
+// ==========================================
+// 2. DATOS
+// ==========================================
+CONSTANTE CAPACIDAD_STACK = 1024
+CONSTANTE CAPACIDAD_PROGRAMA = 1024
+CONSTANTE LIMITE_EJECUCION = 64
+
+// Definición de Errores (Traps)
+ENUMERACION Trampa:
+    TRAP_OK = 0
+    TRAP_STACK_OVERFLOW
+    TRAP_STACK_UNDERFLOW
+    TRAP_ILLEGAL_INST
+    TRAP_ILLEGAL_INST_ACCESS
+    TRAP_ILLEGAL_OPERAND
+    TRAP_DIVISION_BY_ZERO
+TERMINAR ENUMERACION
+
+// Definición de Tipos de Instrucción
+ENUMERACION Tipo_Instruccion:
+    INST_PUSH, INST_DUP, INST_PLUS, INST_MINUS, 
+    INST_MULTIPLY, INST_DIVIDE, INST_JMP, 
+    INST_JMP_IF, INST_EQ, INST_HALT, INST_PRINT_DEBUG
+TERMINAR ENUMERACION
+
+// Estructura de una Instrucción
+ESTRUCTURA Instruccion:
+    tipo COMO Tipo_Instruccion
+    operando COMO Entero
+TERMINAR ESTRUCTURA
+
+// Estructura de la Máquina Virtual
+ESTRUCTURA MaquinaVirtual:
+    stack COMO Arreglo de Enteros [CAPACIDAD_STACK]
+    tamaño_stack COMO Entero
+    
+    programa COMO Arreglo de Instruccion [CAPACIDAD_PROGRAMA]
+    tamaño_programa COMO Entero
+    
+    ip (Puntero de Instrucción) COMO Entero
+    halt (Bandera de parada) COMO Entero
+TERMINAR ESTRUCTURA
+
+// ==========================================
+// 3. PROCESOS
+// ==========================================
+METODO ejecutar_instruccion(vm COMO MaquinaVirtual REFERENCIA) RETORNA Trampa:
+    
+    SI vm.ip < 0 O vm.ip >= vm.tamaño_programa ENTONCES:
+        RETORNAR TRAP_ILLEGAL_INST_ACCESS
+    TERMINAR SI
+
+    DEFINIR inst COMO Instruccion = vm.programa[vm.ip]
+
+    SEGUN inst.tipo HACER:
+        
+        CASO INST_PUSH:
+            SI vm.tamaño_stack >= CAPACIDAD_STACK RETORNAR TRAP_STACK_OVERFLOW
+            vm.stack[vm.tamaño_stack] = inst.operando
+            vm.tamaño_stack += 1
+            vm.ip += 1
+        
+        CASO INST_PLUS:
+            SI vm.tamaño_stack < 2 RETORNAR TRAP_STACK_UNDERFLOW
+            vm.stack[vm.tamaño_stack - 2] += vm.stack[vm.tamaño_stack - 1]
+            vm.tamaño_stack -= 1
+            vm.ip += 1
+            
+        CASO INST_MINUS:
+            SI vm.tamaño_stack < 2 RETORNAR TRAP_STACK_UNDERFLOW // (Corregido: en C decía OVERFLOW)
+            vm.stack[vm.tamaño_stack - 2] -= vm.stack[vm.tamaño_stack - 1]
+            vm.tamaño_stack -= 1
+            vm.ip += 1
+            
+        CASO INST_MULTIPLY:
+            SI vm.tamaño_stack < 2 RETORNAR TRAP_STACK_UNDERFLOW // (Corregido: en C decía OVERFLOW)
+            vm.stack[vm.tamaño_stack - 2] *= vm.stack[vm.tamaño_stack - 1]
+            vm.tamaño_stack -= 1
+            vm.ip += 1
+            
+        CASO INST_DIVIDE:
+            SI vm.stack[vm.tamaño_stack - 1] == 0 RETORNAR TRAP_DIVISION_BY_ZERO
+            SI vm.tamaño_stack < 2 RETORNAR TRAP_STACK_UNDERFLOW
+            vm.stack[vm.tamaño_stack - 2] /= vm.stack[vm.tamaño_stack - 1]
+            vm.tamaño_stack -= 1
+            vm.ip += 1
+            
+        CASO INST_JMP:
+            vm.ip = inst.operando
+            
+        CASO INST_JMP_IF:
+            SI vm.tamaño_stack < 2 RETORNAR TRAP_STACK_UNDERFLOW
+            SI vm.stack[vm.tamaño_stack - 1] NO ES 0 ENTONCES:
+                vm.tamaño_stack -= 1
+                vm.ip = inst.operando
+            SINO:
+                vm.ip += 1
+            TERMINAR SI
+            
+        CASO INST_HALT:
+            vm.halt = 1
+            
+        CASO INST_EQ:
+            SI vm.tamaño_stack < 2 RETORNAR TRAP_STACK_UNDERFLOW
+            vm.stack[vm.tamaño_stack - 2] = (vm.stack[vm.tamaño_stack - 1] == vm.stack[vm.tamaño_stack - 2])
+            vm.tamaño_stack -= 1
+            vm.ip += 1
+            
+        CASO INST_PRINT_DEBUG:
+            SI vm.tamaño_stack < 1 RETORNAR TRAP_STACK_UNDERFLOW
+            IMPRIMIR vm.stack[vm.tamaño_stack - 1]
+            vm.tamaño_stack -= 1
+            vm.ip += 1
+            
+        CASO INST_DUP:
+            SI vm.tamaño_stack >= CAPACIDAD_STACK RETORNAR TRAP_STACK_OVERFLOW
+            SI (vm.tamaño_stack - inst.operando) <= 0 RETORNAR TRAP_STACK_UNDERFLOW
+            SI inst.operando < 0 RETORNAR TRAP_ILLEGAL_OPERAND
+            
+            vm.stack[vm.tamaño_stack] = vm.stack[vm.tamaño_stack - 1 - inst.operando]
+            vm.tamaño_stack += 1
+            vm.ip += 1
+            
+        POR DEFECTO:
+            RETORNAR TRAP_ILLEGAL_INST
+            
+    TERMINAR SEGUN
+    
+    RETORNAR TRAP_OK
+TERMINAR METODO
+
+METODO cargar_programa_en_memoria(vm COMO MaquinaVirtual REFERENCIA, programa_externo, tamaño):
+    COPIAR programa_externo HACIA vm.programa
+    vm.tamaño_programa = tamaño
+TERMINAR METODO
+
+// ==========================================
+// 4. SALIDA
+// ==========================================
+METODO imprimir_stack(vm COMO MaquinaVirtual):
+    IMPRIMIR "Stack:"
+    SI vm.tamaño_stack > 0 ENTONCES:
+        PARA i DESDE 0 HASTA vm.tamaño_stack - 1 HACER:
+            IMPRIMIR vm.stack[i]
+        TERMINAR PARA
+    SINO:
+        IMPRIMIR "<empty>"
+    TERMINAR SI
+TERMINAR METODO
+
+// Inicialización global para pruebas
+DEFINIR vm COMO MaquinaVirtual = IniciarEnCero()
+DEFINIR programa_prueba COMO Arreglo de Instruccion = [
+    PUSH(0), 
+    PUSH(1), 
+    DUP(1), 
+    DUP(1), 
+    PLUS(), 
+    JMP(2)
+]
+
+// ==========================================
+// 5. NAVEGACIÓN
+// ==========================================
+METODO Principal():
+    LLAMAR meta()
+    
+    LLAMAR cargar_programa_en_memoria(vm, programa_prueba, TAMAÑO(programa_prueba))
+    
+    DEFINIR i = 0
+    MIENTRAS i < 69 Y vm.halt == 0 HACER:
+        DEFINIR trampa = LLAMAR ejecutar_instruccion(vm)
+        
+        LLAMAR imprimir_stack(vm)
+        
+        SI trampa != TRAP_OK ENTONCES:
+            IMPRIMIR "Error detectado, Trampa activada: " + trampa
+            TERMINAR PROGRAMA CON ERROR
+        TERMINAR SI
+        
+        i += 1
+    TERMINAR MIENTRAS
+    
+    LLAMAR imprimir_stack(vm)
+TERMINAR METODO
