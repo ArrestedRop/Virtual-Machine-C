@@ -3,20 +3,8 @@
 #include <string.h>
 #include <stdint.h>
 #include <assert.h>
+#include <errno.h>
 
-//1 METAS
-    void goal() {
-        char *description = "Implement a simple stack-based virtual machine\n"
-                            "in C that can execute a predefined\n" 
-                            "set of instructions. The virtual machine \n"
-                            "should support basic c arithmetic \n"
-                            "operations, control flow, and stack manipulation.\n"
-                            "The implementation should include error handling \n"
-                            "for common issues such as stack overflow,\n" 
-                            "stack underflow, and illegal instructions.";
-    }
-
-//2 DATOS
 // MACROS
 #define ARRAY_LENGHT(arr) (sizeof(arr) / sizeof(arr)[0])
 #define VM_STACK_CAPACITY 1024
@@ -35,7 +23,8 @@ typedef enum {
 } Trap;
 
 // DEBUG FUNCTION TO PRINT THE DETECTED TRAP AS A STRING
-const char *trap_to_string(Trap trap) {
+const char *trap_to_string(Trap trap) 
+{
     switch(trap) {
         case TRAP_OK :
             return "TRAP_OK";
@@ -59,7 +48,7 @@ const char *trap_to_string(Trap trap) {
 // WORD TYPE
 typedef int64_t Word;
 
-// INSTRUCTION TYPERS
+// INSTRUCTION TYPES
 typedef enum {
     INST_PUSH,
     INST_DUP,
@@ -75,7 +64,8 @@ typedef enum {
 }Inst_Type;
 
 // DEBUG FUNCTION, PERMITS TO PRINT THE INSTRUCTION TYPE AS A STRING
-const char *inst_type_to_cstrg(Inst_Type type) {
+const char *inst_type_to_cstrg(Inst_Type type) 
+{
     switch(type) {
             case INST_PUSH:        return "INST_PUSH";
             case INST_DUP:         return "INST_DUP";
@@ -110,7 +100,6 @@ typedef struct {
     int halt;
 }Vm;
 
-
 // INSTRUCTION MACROS
 #define MAKE_INST_PUSH(value) {.type = INST_PUSH, .operand = (value)}
 #define MAKE_INST_PLUS        {.type = INST_PLUS}
@@ -121,23 +110,24 @@ typedef struct {
 #define MAKE_INST_DUP(addr)   {.type = INST_DUP, .operand = (addr)}
 #define MAKE_INST_HALT        {.type = INST_HALT, .operand = (address)}
 
-//3 PROCESOS
 // INSTRUCTION EXECUTOR
 Trap vm_executable_inst(Vm *vm) 
 {
+    // CHECKS IF THE INSTRUCTION POINTER IS WITHIN THE PROGRAM BOUNDARIESD
     if (vm->ip < 0 || vm->ip >= vm->program_size) 
         return TRAP_ILLEGAL_INST_ACCESS;
 
     Inst inst = vm->program[vm->ip];
 
     switch(inst.type) {
-
+        // PUSHES A NUMBER INTO THE STACK
         case INST_PUSH: 
             if(vm->stack_size >= VM_STACK_CAPACITY) return TRAP_STACK_OVERFLOW;
             vm->stack[vm->stack_size++] = inst.operand;
             vm->ip += 1;
         break;
 
+        //SUMS THE TWO PREVIOUS NUMBERS INSIDE THE STACK
         case INST_PLUS:
             if (vm->stack_size < 2) return TRAP_STACK_UNDERFLOW;
             vm->stack[vm->stack_size - 2] += vm->stack[vm->stack_size - 1];
@@ -145,6 +135,7 @@ Trap vm_executable_inst(Vm *vm)
             vm->ip += 1;
         break;
 
+        //SUBSTRACTS THE TWO PREVIOUS NUMBERS INSIDE THE STACK
         case INST_MINUS:
             if(vm->stack_size < 2) return TRAP_STACK_OVERFLOW;
             vm->stack[vm->stack_size - 2] -= vm->stack[vm->stack_size - 1];
@@ -152,6 +143,7 @@ Trap vm_executable_inst(Vm *vm)
             vm->ip += 1;
         break;
 
+        // MULTIPLYS THE TWO PREVIOUS NUMBERS INSIDE THE STACK
         case INST_MULTIPLY:
             if(vm->stack_size < 2) return TRAP_STACK_OVERFLOW;
             vm->stack[vm->stack_size - 2] *= vm->stack[vm->stack_size - 1];
@@ -159,6 +151,7 @@ Trap vm_executable_inst(Vm *vm)
             vm->ip += 1;
         break;
 
+        // DIVIDES THE TWO PREVIOUS NUMBERS INSIDE THE STACK
         case INST_DIVIDE:
             if(vm->stack[vm->stack_size - 1] == 0) return TRAP_DIVISION_BY_ZERO;
             if(vm->stack_size < 2) return TRAP_STACK_OVERFLOW;
@@ -167,8 +160,10 @@ Trap vm_executable_inst(Vm *vm)
             vm->ip += 1;
         break;
 
+        // JUMPS TO THE INSTRUCTION ADDRESS SPECIFIED IN THE OPERAND
         case INST_JMP:  vm->ip = inst.operand; break;
-        
+
+        // JUMPS TO THE INSTRUCTION ADDRESS SPECIFIED IN THE OPERAND IF THE LAST NUMBER INSIDE THE STACK IS NOT ZERO
         case INST_JMP_IF:
             if (vm->stack_size < 2) return TRAP_STACK_UNDERFLOW;
             if (vm->stack[vm->stack_size - 1]) {
@@ -179,6 +174,7 @@ Trap vm_executable_inst(Vm *vm)
             }
         break;
 
+        // HALTS THE EXECUTION OF THE PROGRAM
         case INST_HALT: vm->halt = 1; break;
 
         case INST_EQ:
@@ -187,14 +183,16 @@ Trap vm_executable_inst(Vm *vm)
             vm->stack_size -= 1;
             vm->ip += 1;
         break;
-
+        
+        // PRINTS THE LAST NUMBER INSIDE THE STACK
         case INST_PRINT_DEBUG:
             if (vm->stack_size < 1) return TRAP_STACK_UNDERFLOW;
             printf("%lld", vm->stack[vm->stack_size - 1]);
             vm->stack_size -= 1;
             vm->ip += 1;
             break;
-
+        
+        // DUPLICATES THE NUMBER INSIDE THE STACK SPECIFIED IN THE OPERAND
         case INST_DUP:
             if (vm->stack_size >= VM_STACK_CAPACITY) return TRAP_STACK_OVERFLOW;
             if (vm->stack_size - inst.operand <= 0) return TRAP_STACK_UNDERFLOW;
@@ -204,7 +202,7 @@ Trap vm_executable_inst(Vm *vm)
             vm->stack_size += 1;
             vm->ip += 1;
             break;
-
+        // IF THE INSTRUCTION IS NOT RECOGNIZED, DETECTS AN ILLEGAL INTRUCTION TYPE
         default: 
             return TRAP_ILLEGAL_INST;
     }
@@ -212,18 +210,97 @@ Trap vm_executable_inst(Vm *vm)
 }
 
 
-// PROGRAM LOADER
+// PROGRAM LOADER (FROM MEMORY)
 void vm_load_program_from_memory(Vm *vm, Inst *program, size_t program_size)
 {
     assert(program_size < VM_PROGRAM_CAPACITY);
     memcpy(vm->program, program, sizeof(program[0]) * program_size);
     vm->program_size = program_size;
-    
 }
 
-// 4 SALIDA
+// PROGRAM LOADER (FROM FILE)
+void vm_load_program_from_file(Vm *vm, const char *file_path) 
+{
+    // OPENS THE FILE USING BINARIES
+    FILE *f = fopen(file_path, "rb");
+    if(!f) {
+        fprintf(stderr, "ERROR: Could not open file '%s': %s\n",
+            file_path, strerror(errno));
+            exit(1);
+    }
+
+    //CHECKS THE END OF THE FILE TO GET ITS SIZE, THEN CHECKS IF THE SIZE IS VALID
+    if (fseek(f, 0, SEEK_END) < 0) {
+        fprintf(stderr, "ERROR:Could not read file '%s: %s\n'",
+             file_path, strerror(errno));
+        exit(1);
+    }
+
+    // GETS THE SIZE OF THE FILE
+    long m = ftell(f);
+
+    // CHECKS IF THE SIZE OF THE FILE IS VALID
+    if(m < 0) {
+       fprintf(stderr, "ERROR:Could not read file '%s: %s\n'",
+             file_path, strerror(errno));
+        exit(1); 
+    }
+
+    // CHECKS IF THE FILE SIZE IS WITHIN THE PROGRAM CAPACITY
+    if(fseek(f, 0, SEEK_SET) < 0) {
+       fprintf(stderr, "ERROR:Could not read file '%s: %s\n'",
+             file_path, strerror(errno));
+        exit(1);  
+    }
+
+    // CHECKS IF THE FILE SIZE IS A MULTIPLE OF THE INSTRUCTION SIZE
+    assert(m % sizeof(vm->program[0]) == 0);
+    // CHECKS IF THE SIZE OF THE FILE IS WITHIN THE PROGRAM CAPACITY
+    assert((size_t)m <= VM_PROGRAM_CAPACITY * sizeof(vm->program[0]));
+
+    // READS THE CONTENT OF THE FILE INTO THE PROGRAM CAPACITY
+    vm->program_size = fread(vm->program, sizeof(vm->program[0]),
+                            m/sizeof(vm->program[0]), f);
+
+    // CHECKS IF THERE WAS AN ERROR WHILE READING THE FILE
+    if (ferror(f)) 
+    {
+        fprintf(stderr, "ERROR: Could not read file '%s: %s\n'",
+             file_path, strerror(errno));
+        exit(1);
+    }
+    //CLOSES THE FILE
+    fclose(f);
+}
+
+// PROGRAM SAVER (TO FILE)
+void vm_save_program_to_file(Inst *program, size_t program_size,
+                            const char *file_path)
+{
+    // OPENS THE FILE USING BINARIES
+    FILE *f = fopen(file_path, "wb");
+
+    // CHECKS IF THE FILE WAS OPENED SUCCESSFULLY
+    if (!f) {
+        fprintf(stderr, "ERROR: COULD NOT OPEN FILE '%s': %s\n", 
+                file_path, strerror(errno));
+        exit(1);
+    }
+    
+    //WRITES THE CONTENT OF THE PROGRAM INTO THE FILE
+    fwrite(program, sizeof(program[0]), program_size, f);
+    //
+    if (ferror(f)) {
+        fprintf(stderr,"ERROR: Could not write to file '%s' %s\n", 
+            file_path, strerror(errno));
+        exit(1);
+    }
+    fclose(f);
+}
+
 // DEBUG FUNCTION (PRINTS THE CONTENT OF THE STACK)
-void vm_dump_stack(FILE *stream, const Vm *vm) {
+void vm_dump_stack(FILE *stream, const Vm *vm) 
+{
     fprintf(stream, "Stack:\n");
     if(vm->stack_size >0) {
         for(size_t i = 0; i < vm->stack_size; i++) {
@@ -233,23 +310,35 @@ void vm_dump_stack(FILE *stream, const Vm *vm) {
         fprintf(stream, " <empty>\n");
     }
 }
+
+const char *source_code =
+    "push 0\n"
+    "push 1\n"
+    "dup 1\n"
+    "dup 1\n"
+    "plus\n"
+    "jmp 2\n";
+
+size_t translate_asm(const char *source_code, 
+                    Inst *program, size_t program_capacity )
+{
+    while(source_code != NULL) {
+        char *end = strchr(source_code, '\n');
+        size_t n = source_code - end;
+        printf("#%s#\n", source_code);
+        printf("#%s#\n", source_code);
+    }
+    return 0;
+}
+
 // PROGRAM TESTER
 Vm vm = {0};
-Inst program[] = {
-    MAKE_INST_PUSH(0),      // 0
-    MAKE_INST_PUSH(1),      // 1
-    MAKE_INST_DUP(1),       // 2
-    MAKE_INST_DUP(1),       // 3
-    MAKE_INST_PLUS,         // 4
-    MAKE_INST_JMP(2),       // 5
-};
 
-//5 NAVEGACION
 // MAIN
 int main()
 {   
-    goal();
-    vm_load_program_from_memory(&vm, program, ARRAY_LENGHT(program));
+    // vm_load_program_from_memory(&vm, program, ARRAY_LENGHT(program));
+    vm_load_program_from_file(&vm,"./fib.vm");
     for (int i = 0;  i < 69 && !vm.halt; i++) {
         Trap trap = vm_executable_inst(&vm);
         vm_dump_stack(stdout, &vm);
